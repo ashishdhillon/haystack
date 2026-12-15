@@ -4,6 +4,8 @@
 
 import asyncio
 import json
+import os
+import tempfile
 import math
 import re
 import unicodedata
@@ -496,8 +498,18 @@ class InMemoryDocumentStore:
         """
         data: dict[str, Any] = self.to_dict()
         data["documents"] = [doc.to_dict(flatten=False) for doc in self.storage.values()]
-        with open(path, "w") as f:
-            json.dump(data, f)
+        target = os.fspath(path)
+        parent_dir = os.path.dirname(os.path.abspath(target))
+        tmp_path: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", dir=parent_dir, delete=False, encoding="utf-8") as tmp_file:
+                tmp_path = tmp_file.name
+                json.dump(data, tmp_file)
+            os.replace(tmp_path, target)
+        except Exception:
+            if tmp_path is not None and os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+            raise
 
     @classmethod
     def load_from_disk(cls, path: str) -> "InMemoryDocumentStore":

@@ -1505,3 +1505,20 @@ class TestMemoryDocumentStoreNotShared(TestMemoryDocumentStore):
         # A second store with the same index does not see the first one's documents (no sharing).
         other = InMemoryDocumentStore(index=index, shared=False)
         assert other.count_documents() == 0
+
+
+    def test_save_to_disk_preserves_previous_snapshot_on_serialization_error(self, tmp_path):
+        from datetime import datetime, timezone
+
+        path = str(tmp_path / "snapshot.json")
+        store = InMemoryDocumentStore()
+        original = Document(content="original")
+        store.write_documents([original])
+        store.save_to_disk(path)
+
+        store.write_documents([Document(content="bad", meta={"ts": datetime.now(timezone.utc)})])
+        with pytest.raises(TypeError):
+            store.save_to_disk(path)
+
+        reloaded = InMemoryDocumentStore.load_from_disk(path)
+        assert reloaded.filter_documents() == [original]
