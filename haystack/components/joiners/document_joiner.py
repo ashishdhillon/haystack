@@ -137,7 +137,7 @@ class DocumentJoiner:
 
         :raises ValueError:
             If `top_k` is not `None` and is less than or equal to 0,
-            or if any value in `weights` is negative, NaN, or infinite.
+            or if `weights` is empty, sums to zero, or contains any negative, NaN, or infinite value.
         """
         if top_k is not None and top_k <= 0:
             raise ValueError("top_k must be greater than 0.")
@@ -152,7 +152,9 @@ class DocumentJoiner:
         }
         self.join_mode_function = join_mode_functions[join_mode]
         self.join_mode = join_mode
-        if weights:
+        if weights is not None:
+            if len(weights) == 0:
+                raise ValueError("The provided `weights` must not be empty.")
             if any(not isfinite(weight) or weight < 0 for weight in weights):
                 raise ValueError("The provided `weights` must be finite and must not be negative.")
             weight_sum = sum(weights)
